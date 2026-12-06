@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
-import type { Course, Database } from "../Database/types";
-import { checkCourse, numberValue, requireText } from "../../http";
+import type { Course } from "../Database/types";
+import { found, numberValue, requireText } from "../../http";
 
-export default function CoursesDao(db: Database) {
+import model from "./model";
+import modules from "../Modules/model";
+import assignments from "../Assignments/model";
+import enrollments from "../Enrollments/model";
+
+export default function CoursesDao() {
   const clean = (input: Partial<Course>) => {
     const result: Partial<Course> = {};
     for (const key of ["name", "number", "description", "startDate", "endDate", "department", "image", "term"] as const)
@@ -12,24 +17,20 @@ export default function CoursesDao(db: Database) {
     return result;
   };
   return {
-    findAll: () => db.courses,
-    findById: (id: string) => checkCourse(db, id),
-    create: (input: Partial<Course>) => {
+    findAll: () => model.find().lean(),
+    findById: async (id: string) => found(await model.findById(id).lean(), "Course"),
+    create: async (input: Partial<Course>) => {
       const course: Course = {
         _id: randomUUID(), name: requireText(input.name, "Course name"), number: "", description: "",
         startDate: "", endDate: "", department: "", credits: 3, image: "/images/reactjs.jpg", term: "Fall 2026",
         ...clean(input),
       };
-      db.courses.push(course);
-      return course;
+      return (await model.create(course)).toObject();
     },
-    update: (id: string, input: Partial<Course>) => Object.assign(checkCourse(db, id), clean(input)),
-    remove: (id: string) => {
-      checkCourse(db, id);
-      db.courses = db.courses.filter((item) => item._id !== id);
-      db.modules = db.modules.filter((item) => item.course !== id);
-      db.assignments = db.assignments.filter((item) => item.course !== id);
-      db.enrollments = db.enrollments.filter((item) => item.course !== id);
+    update: async (id: string, input: Partial<Course>) => found(await model.findByIdAndUpdate(id, { $set: clean(input) }, { new: true, runValidators: true }).lean(), "Course"),
+    remove: async (id: string) => {
+      found(await model.findByIdAndDelete(id), "Course");
+      await Promise.all([modules.deleteMany({ course: id }), assignments.deleteMany({ course: id }), enrollments.deleteMany({ course: id })]);
     },
   };
 }

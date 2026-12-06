@@ -1,22 +1,32 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "../Database/types";
+import model from "./model";
+import users from "../Users/model";
+import courses from "../Courses/model";
 import { checkCourse, found } from "../../http";
+import { publicUser } from "../Users/dao";
 
-export default function EnrollmentsDao(db: Database) {
+export default function EnrollmentsDao() {
   return {
-    enroll: (user: string, course: string) => {
-      found(db.users.find((item) => item._id === user), "User");
-      checkCourse(db, course);
-      const existing = db.enrollments.find((item) => item.user === user && item.course === course);
-      if (existing) return existing;
-      const enrollment = { _id: randomUUID(), user, course };
-      db.enrollments.push(enrollment);
-      return enrollment;
+    enroll: async (user: string, course: string) => {
+      found(await users.exists({ _id: user }), "User");
+      await checkCourse(course);
+      try {
+        return await model.findOneAndUpdate({ user, course }, { $setOnInsert: { _id: randomUUID(), user, course } }, { upsert: true, new: true, runValidators: true }).lean();
+      } catch (error) {
+        if ((error as { code?: number }).code === 11000) return model.findOne({ user, course }).lean();
+        throw error;
+      }
     },
-    unenroll: (user: string, course: string) => {
-      db.enrollments = db.enrollments.filter((item) => !(item.user === user && item.course === course));
+    unenroll: (user: string, course: string) => model.deleteMany({ user, course }),
+    forUser: (user: string) => model.find({ user }).lean(),
+    coursesForUser: async (user: string) => {
+      const ids = await model.distinct("course", { user });
+      return courses.find({ _id: { $in: ids } }).lean();
     },
-    forUser: (id: string) => db.enrollments.filter((item) => item.user === id),
-    coursesForUser: (id: string) => db.courses.filter((course) => db.enrollments.some((item) => item.user === id && item.course === course._id)),
+    usersForCourse: async (course: string) => {
+      await checkCourse(course);
+      const ids = await model.distinct("user", { course });
+      return (await users.find({ _id: { $in: ids } }).lean()).map(publicUser);
+    },
   };
 }

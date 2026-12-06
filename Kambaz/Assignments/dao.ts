@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { Assignment, Database } from "../Database/types";
+import type { Assignment } from "../Database/types";
 import { checkCourse, found, HttpError, numberValue, requireText } from "../../http";
 
-export default function AssignmentsDao(db: Database) {
+import model from "./model";
+
+export default function AssignmentsDao() {
   const clean = (input: Partial<Assignment>) => {
     const result: Partial<Assignment> = {};
     for (const key of ["description", "due", "available", "until", "notes", "group", "gradeAs", "submissionType", "assignTo"] as const)
@@ -16,20 +18,16 @@ export default function AssignmentsDao(db: Database) {
     return result;
   };
   return {
-    forCourse: (cid: string) => { checkCourse(db, cid); return db.assignments.filter((item) => item.course === cid); },
-    create: (cid: string, input: Partial<Assignment>) => {
-      checkCourse(db, cid);
+    forCourse: async (cid: string) => { await checkCourse(cid); return model.find({ course: cid }).lean(); },
+    create: async (cid: string, input: Partial<Assignment>) => {
+      await checkCourse(cid);
       const assignment: Assignment = {
         _id: randomUUID(), course: cid, title: requireText(input.title, "Assignment title"),
         description: "", points: 100, due: "", available: "", ...clean(input),
       };
-      db.assignments.push(assignment);
-      return assignment;
+      return (await model.create(assignment)).toObject();
     },
-    update: (id: string, input: Partial<Assignment>) => Object.assign(found(db.assignments.find((item) => item._id === id), "Assignment"), clean(input)),
-    remove: (id: string) => {
-      found(db.assignments.find((item) => item._id === id), "Assignment");
-      db.assignments = db.assignments.filter((item) => item._id !== id);
-    },
+    update: async (id: string, input: Partial<Assignment>) => found(await model.findByIdAndUpdate(id, { $set: clean(input) }, { new: true, runValidators: true }).lean(), "Assignment"),
+    remove: async (id: string) => { found(await model.findByIdAndDelete(id), "Assignment"); },
   };
 }

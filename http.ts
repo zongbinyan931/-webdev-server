@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from "express";
-import type { Database, PublicUser } from "./Kambaz/Database/types";
+import type { PublicUser } from "./Kambaz/Database/types";
+import courses from "./Kambaz/Courses/model";
 
 declare module "express-session" {
   interface SessionData { currentUser: PublicUser }
@@ -24,7 +25,7 @@ export function booleanValue(value: unknown) {
   if (value === false || value === "false") return false;
   throw new HttpError(400, "Completed must be true or false.");
 }
-export function found<T>(value: T | undefined, label: string): T {
+export function found<T>(value: T | undefined | null, label: string): T {
   if (!value) throw new HttpError(404, `${label} not found.`);
   return value;
 }
@@ -49,10 +50,12 @@ export function checkUserAccess(req: Request, id: string) {
   if (user._id !== id && !["FACULTY", "ADMIN"].includes(user.role))
     throw new HttpError(403, "You can only change your own account or enrollments.");
 }
-export function checkCourse(db: Database, id: string) {
-  return found(db.courses.find((course) => course._id === id), "Course");
+export async function checkCourse(id: string) {
+  return found(await courses.findById(id).lean(), "Course");
 }
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error.code === 11000) { res.status(409).json({ message: "That record already exists." }); return; }
+  if (error.name === "ValidationError" || error.name === "CastError") { res.status(400).json({ message: "Invalid field value." }); return; }
   const status = error instanceof HttpError ? error.status : error.status === 400 ? 400 : 500;
   res.status(status).json({ message: status === 500 ? "The request could not be completed." : error.message });
 };

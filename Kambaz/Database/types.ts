@@ -24,7 +24,3 @@ export interface User {
 }
 export type PublicUser = Omit<User, "passwordHash">;
 export interface Enrollment { _id: string; user: string; course: string }
-export interface Database {
-  courses: Course[]; modules: Module[]; assignments: Assignment[];
-  users: User[]; enrollments: Enrollment[];
-}

@@ -1,28 +1,26 @@
 import { randomUUID } from "node:crypto";
-import type { Database, Module } from "../Database/types";
+import type { Module } from "../Database/types";
 import { checkCourse, found, requireText } from "../../http";
 
-export default function ModulesDao(db: Database) {
+import model from "./model";
+
+export default function ModulesDao() {
   return {
-    forCourse: (cid: string) => { checkCourse(db, cid); return db.modules.filter((item) => item.course === cid); },
-    create: (cid: string, input: Partial<Module>) => {
-      checkCourse(db, cid);
+    forCourse: async (cid: string) => { await checkCourse(cid); return model.find({ course: cid }).lean(); },
+    create: async (cid: string, input: Partial<Module>) => {
+      await checkCourse(cid);
       const module: Module = {
         _id: randomUUID(), course: cid, name: requireText(input.name, "Module name"),
         description: typeof input.description === "string" ? input.description : "", lessons: [],
       };
-      db.modules.push(module);
-      return module;
+      return (await model.create(module)).toObject();
     },
-    update: (id: string, input: Partial<Module>) => {
-      const module = found(db.modules.find((item) => item._id === id), "Module");
-      if (input.name !== undefined) module.name = requireText(input.name, "Module name");
-      if (typeof input.description === "string") module.description = input.description;
-      return module;
+    update: async (id: string, input: Partial<Module>) => {
+      const updates: Partial<Module> = {};
+      if (input.name !== undefined) updates.name = requireText(input.name, "Module name");
+      if (typeof input.description === "string") updates.description = input.description;
+      return found(await model.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true }).lean(), "Module");
     },
-    remove: (id: string) => {
-      found(db.modules.find((item) => item._id === id), "Module");
-      db.modules = db.modules.filter((item) => item._id !== id);
-    },
+    remove: async (id: string) => { found(await model.findByIdAndDelete(id), "Module"); },
   };
 }
