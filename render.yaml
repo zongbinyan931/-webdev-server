@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: zongbin-webdev-server-ch6
+    name: zongbin-webdev-server-project
     runtime: node
     plan: free
-    branch: ch6
+    branch: project
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /lab6/status
@@ -13,7 +13,7 @@ services:
       - key: SERVER_ENV
         value: production
       - key: CLIENT_URL
-        value: https://webdev-client-git-ch6-zongbin-yans-projects.vercel.app
+        value: https://webdev-client-git-project-zongbin-yans-projects.vercel.app
       - key: SERVER_URL
         sync: false
       - key: SESSION_SECRET

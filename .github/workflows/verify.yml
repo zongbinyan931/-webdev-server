@@ -1,9 +1,9 @@
 name: Verify Chapter 6
 on:
   push:
-    branches: [ch6]
+    branches: [ch6, project]
   pull_request:
-    branches: [ch6]
+    branches: [ch6, project]
 permissions:
   contents: read
 jobs:
