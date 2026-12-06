@@ -9,6 +9,9 @@ import todos from "../../Lab6/Todos/model";
 export async function connectDatabase(uri = process.env.DATABASE_CONNECTION_STRING, dbName?: string) {
   if (!uri && process.env.SERVER_ENV === "production") throw new Error("DATABASE_CONNECTION_STRING is required in production.");
   mongoose.set("bufferCommands", false);
-  await mongoose.connect(uri || "mongodb://127.0.0.1:27017/kambaz", { serverSelectionTimeoutMS: 10000, ...(dbName ? { dbName } : {}) });
-  await Promise.all([courses.init(), modules.init(), assignments.init(), users.init(), enrollments.init(), todos.init()]);
+  await mongoose.connect(uri || "mongodb://127.0.0.1:27017/kambaz", { serverSelectionTimeoutMS: 10000, autoCreate: false, autoIndex: false, ...(dbName ? { dbName } : {}) });
+  for (const model of [courses, modules, assignments, users, enrollments, todos]) {
+    await model.createCollection();
+    await model.createIndexes();
+  }
 }
