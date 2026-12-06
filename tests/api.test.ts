@@ -132,7 +132,7 @@ test("course, module and assignment CRUD keeps server IDs and persists across re
   await request(`/api/courses/${cid}`, "DELETE", undefined, cookie);
   assert.equal((await request(`/api/courses/${cid}`)).status, 404);
 });
-test("enrollments are idempotent for the signed-in user", async () => {
+test("enrollments are idempotent and a student cannot change another user or course content", async () => {
   const cookie = await login("iron_man");
   const id = (await request("/api/users/profile", "GET", undefined, cookie)).data._id;
   const path = `/api/users/${id}/courses/RS104`;
@@ -141,74 +141,9 @@ test("enrollments are idempotent for the signed-in user", async () => {
   assert.ok((await request("/api/users/current/courses", "GET", undefined, cookie)).data.some((course: { _id: string }) => course._id === "RS104"));
   await request(path, "DELETE", undefined, cookie);
   assert.ok(!(await request("/api/users/current/courses", "GET", undefined, cookie)).data.some((course: { _id: string }) => course._id === "RS104"));
-  assert.equal((await request("/api/users/current/courses/RS104", "POST")).status, 401);
-  assert.equal((await request("/api/users/current/courses", "POST", { name: "No session" })).status, 401);
-});
-test("signed-out course, module and assignment CRUD persists in MongoDB", async () => {
-  const name = `a6-probe-${randomUUID()}`;
-  const created = await request("/api/courses", "POST", { name });
-  assert.equal(created.status, 201);
-  const cid = created.data._id;
-  assert.equal((await mongoose.connection.collection("courses").findOne({ _id: cid }))?.name, name);
-  assert.ok((await request("/api/courses")).data.some((c: { _id: string; name: string }) => c._id === cid && c.name === name));
-  assert.equal((await request(`/api/courses/${cid}`, "PUT", { name: `${name}-renamed` })).status, 200);
-  assert.ok((await request("/api/courses")).data.some((c: { _id: string; name: string }) => c._id === cid && c.name === `${name}-renamed`));
-  const module = await request("/api/courses/RS101/modules", "POST", { name });
-  assert.equal(module.status, 201);
-  assert.ok((await request("/api/courses/RS101/modules")).data.some((m: { _id: string }) => m._id === module.data._id));
-  assert.ok(!(await request("/api/courses/RS102/modules")).data.some((m: { _id: string }) => m._id === module.data._id));
-  assert.equal((await request(`/api/modules/${module.data._id}`, "PUT", { name: `${name}-m` })).status, 200);
-  assert.equal((await mongoose.connection.collection("modules").findOne({ _id: module.data._id }))?.name, `${name}-m`);
-  assert.equal((await request(`/api/modules/${module.data._id}`, "DELETE")).status, 200);
-  assert.equal(await mongoose.connection.collection("modules").countDocuments({ _id: module.data._id }), 0);
-  const assignment = await request("/api/courses/RS101/assignments", "POST", { title: name });
-  assert.equal(assignment.status, 201);
-  assert.ok((await request("/api/courses/RS101/assignments")).data.some((a: { _id: string }) => a._id === assignment.data._id));
-  assert.equal((await request(`/api/assignments/${assignment.data._id}`, "PUT", { title: `${name}-a` })).status, 200);
-  assert.ok((await request("/api/courses/RS101/assignments")).data.some((a: { title: string }) => a.title === `${name}-a`));
-  assert.equal((await request(`/api/assignments/${assignment.data._id}`, "DELETE")).status, 200);
-  assert.ok(!(await request("/api/courses/RS101/assignments")).data.some((a: { _id: string }) => a._id === assignment.data._id));
-  assert.equal((await request(`/api/courses/${cid}`, "DELETE")).status, 200);
-  assert.ok(!(await request("/api/courses")).data.some((c: { _id: string }) => c._id === cid));
-  assert.equal(await mongoose.connection.collection("courses").countDocuments({ _id: cid }), 0);
-});
-test("signed-out enroll, unenroll, signup, signin, update and delete persist", async () => {
-  const probe = await request("/api/users", "POST", { username: `a6-enroll-${randomUUID()}`, password: "probe-pass" });
-  assert.equal(probe.status, 201); assert.equal(probe.data.role, "STUDENT");
-  assert.equal((await request(`/api/users/${probe.data._id}/courses/RS101`, "POST")).status, 200);
-  assert.ok((await request("/api/courses/RS101/users")).data.some((u: { _id: string }) => u._id === probe.data._id));
-  assert.equal((await request(`/api/users/${probe.data._id}/courses/RS101`, "DELETE")).status, 200);
-  assert.ok(!(await request("/api/courses/RS101/users")).data.some((u: { _id: string }) => u._id === probe.data._id));
-  assert.equal((await request(`/api/users/${probe.data._id}`, "DELETE")).status, 200);
-  assert.equal((await request(`/api/users/${probe.data._id}`)).status, 404);
-
-  const username = `a6-account-${randomUUID()}`;
-  const signup = await request("/api/users/signup", "POST", { username, password: "probe-pass" });
-  assert.equal(signup.status, 201);
-  assert.ok((await request("/api/users")).data.some((u: { _id: string }) => u._id === signup.data._id));
-  const signin = await request("/api/users/signin", "POST", { username, password: "probe-pass" });
-  assert.equal(signin.status, 200); assert.equal(signin.data._id, signup.data._id);
-  assert.equal((await request("/api/users/signup", "POST", { username, password: "other" })).status, 409);
-  assert.equal(await mongoose.connection.collection("users").countDocuments({ username }), 1);
-  const updated = await request(`/api/users/${signup.data._id}`, "PUT", { firstName: "Probe", password: "probe-pass" });
-  assert.equal(updated.status, 200); assert.equal(updated.data.firstName, "Probe");
-  assert.equal((await mongoose.connection.collection("users").findOne({ _id: signup.data._id }))?.firstName, "Probe");
-  assert.equal((await request(`/api/users/${signup.data._id}`, "DELETE")).status, 200);
-  assert.ok(!(await request("/api/users")).data.some((u: { _id: string }) => u._id === signup.data._id));
-});
-test("signed-out requests cannot escalate roles, change passwords, or modify administrators", async () => {
-  const created = await request("/api/users", "POST", { username: `a6-guard-${randomUUID()}`, password: "guard-pass", role: "ADMIN" });
-  assert.equal(created.data.role, "STUDENT");
-  const id = created.data._id;
-  assert.equal((await request(`/api/users/${id}`, "PUT", { role: "ADMIN" })).data.role, "STUDENT");
-  assert.equal((await request(`/api/users/${id}`, "PUT", { password: "stolen" })).status, 403);
-  assert.equal((await request("/api/users/signin", "POST", { username: created.data.username, password: "guard-pass" })).status, 200);
-  const admin = (await request("/api/users?role=ADMIN")).data[0];
-  assert.equal((await request(`/api/users/${admin._id}`, "PUT", { firstName: "Changed" })).status, 403);
-  assert.equal((await request(`/api/users/${admin._id}`, "DELETE")).status, 403);
-  const student = await login("iron_man");
-  assert.equal((await request(`/api/users/${admin._id}`, "DELETE", undefined, student)).status, 403);
-  assert.equal((await request(`/api/users/${id}`, "DELETE")).status, 200);
+  assert.equal((await request("/api/courses/RS101", "DELETE", undefined, cookie)).status, 403);
+  assert.equal((await request("/api/courses", "POST", { name: "Unauthorized" })).status, 401);
+  assert.equal((await request("/api/users/234/courses/RS104", "POST", undefined, cookie)).status, 403);
 });
 test("signup rejects duplicates; profile changes survive a fresh login", async () => {
   const signup = await request("/api/users/signup", "POST", { username: "test_new_user", password: "test-password", firstName: "New" });

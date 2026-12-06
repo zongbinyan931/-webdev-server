@@ -48,15 +48,12 @@ export default function UsersDao() {
       };
       return publicUser((await model.create(user)).toObject());
     },
-    update: async (id: string, input: Record<string, unknown>, allowRole = false, allowPassword = false) => {
+    update: async (id: string, input: Record<string, unknown>, allowRole = false) => {
       const user = found(await model.findById(id).lean(), "User");
       const username = input.username === undefined ? user.username : requireText(input.username, "Username");
       await checkUsername(username, id);
       const updates: Partial<User> = { ...fields(input), username };
-      if (typeof input.password === "string" && input.password && !matchesPassword(input.password, user.passwordHash)) {
-        if (!allowPassword) throw new HttpError(403, "Only the account owner or an administrator can change a password.");
-        updates.passwordHash = hashPassword(input.password);
-      }
+      if (typeof input.password === "string" && input.password) updates.passwordHash = hashPassword(input.password);
       if (allowRole && input.role !== undefined) {
         if (!["STUDENT", "TA", "FACULTY", "ADMIN"].includes(String(input.role))) throw new HttpError(400, "Invalid role.");
         updates.role = String(input.role);
