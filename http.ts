@@ -33,16 +33,14 @@ export const signedIn: RequestHandler = (req, _res, next) => {
   if (!req.session.currentUser) throw new HttpError(401, "Please sign in first.");
   next();
 };
-export const faculty: RequestHandler = (req, res, next) => {
-  signedIn(req, res, () => {
-    if (!["FACULTY", "ADMIN"].includes(req.session.currentUser!.role))
-      throw new HttpError(403, "A faculty account is required.");
-    next();
-  });
-};
+export function isAdmin(req: Request) {
+  return req.session.currentUser?.role === "ADMIN";
+}
 export function userId(req: Request) {
   const uid = param(req, "uid");
-  return uid === "current" ? found(req.session.currentUser, "Session")._id : uid;
+  if (uid !== "current") return uid;
+  if (!req.session.currentUser) throw new HttpError(401, "Please sign in first.");
+  return req.session.currentUser._id;
 }
 export function checkUserAccess(req: Request, id: string) {
   const user = req.session.currentUser;

@@ -29,7 +29,7 @@ Start a local MongoDB instance on port 27017, or set `DATABASE_CONNECTION_STRING
 - `/api/users/:uid/courses/:cid`: enroll and unenroll; `current` resolves to the signed-in user.
 - `/api/courses/:cid/users`: enrolled people only.
 
-Public reads support the lab exercises. Content writes require a faculty or administrator session. Administrators can edit user roles. Password hashes are not returned. The Lab 5 endpoints remain available for the earlier exercises.
+Course, module, assignment, enrollment, and user routes follow the Chapter 6 REST APIs and do not require a session; `current` paths do. Only administrators can assign roles or change administrator accounts, and only the account owner or an administrator can change a password. Password hashes are not returned. The Lab 5 endpoints remain available for the earlier exercises.
 
 ## Checks
 
