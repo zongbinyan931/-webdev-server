@@ -24,3 +24,25 @@ export interface User {
 }
 export type PublicUser = Omit<User, "passwordHash">;
 export interface Enrollment { _id: string; user: string; course: string }
+export type QuestionType = "MULTIPLE_CHOICE" | "TRUE_FALSE" | "FILL_IN_BLANK";
+export interface Choice { _id: string; text: string; correct: boolean }
+export interface Question {
+  _id: string; type: QuestionType; title: string; points: number; question: string;
+  choices: Choice[]; answers: string[];
+}
+export interface Quiz {
+  _id: string; course: string; title: string; description: string;
+  quizType: string; assignmentGroup: string; points: number;
+  shuffleAnswers: boolean; timeLimit: number; multipleAttempts: boolean; howManyAttempts: number;
+  showCorrectAnswers: string; accessCode: string; oneQuestionAtATime: boolean;
+  webcamRequired: boolean; lockQuestionsAfterAnswering: boolean;
+  dueDate: string; availableDate: string; untilDate: string;
+  published: boolean; questions: Question[];
+}
+export interface QuizResponse { question: string; answer: string; correct: boolean; points: number }
+export interface Attempt {
+  _id: string; quiz: string; course: string; user: string; number: number;
+  status: "IN_PROGRESS" | "SUBMITTED";
+  startedAt: Date; deadline: Date | null; submittedAt: Date | null;
+  questions: Question[]; responses: QuizResponse[]; score: number; points: number;
+}

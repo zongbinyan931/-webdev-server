@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from "express";
 import type { PublicUser } from "./Kambaz/Database/types";
 import courses from "./Kambaz/Courses/model";
+import enrollments from "./Kambaz/Enrollments/model";
 
 declare module "express-session" {
   interface SessionData { currentUser: PublicUser }
@@ -33,10 +34,10 @@ export const signedIn: RequestHandler = (req, _res, next) => {
   if (!req.session.currentUser) throw new HttpError(401, "Please sign in first.");
   next();
 };
+export const isFaculty = (user?: PublicUser) => !!user && ["FACULTY", "ADMIN"].includes(user.role);
 export const faculty: RequestHandler = (req, res, next) => {
   signedIn(req, res, () => {
-    if (!["FACULTY", "ADMIN"].includes(req.session.currentUser!.role))
-      throw new HttpError(403, "A faculty account is required.");
+    if (!isFaculty(req.session.currentUser)) throw new HttpError(403, "A faculty account is required.");
     next();
   });
 };
@@ -52,6 +53,11 @@ export function checkUserAccess(req: Request, id: string) {
 }
 export async function checkCourse(id: string) {
   return found(await courses.findById(id).lean(), "Course");
+}
+/** Faculty and administrators may open any course; everyone else must be enrolled. */
+export async function checkCourseMember(user: PublicUser, course: string) {
+  if (!isFaculty(user) && !(await enrollments.exists({ user: user._id, course })))
+    throw new HttpError(403, "You are not enrolled in this course.");
 }
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error.code === 11000) { res.status(409).json({ message: "That record already exists." }); return; }

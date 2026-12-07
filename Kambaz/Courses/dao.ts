@@ -6,6 +6,8 @@ import model from "./model";
 import modules from "../Modules/model";
 import assignments from "../Assignments/model";
 import enrollments from "../Enrollments/model";
+import quizzes from "../Quizzes/model";
+import attempts from "../Attempts/model";
 
 export default function CoursesDao() {
   const clean = (input: Partial<Course>) => {
@@ -30,7 +32,8 @@ export default function CoursesDao() {
     update: async (id: string, input: Partial<Course>) => found(await model.findByIdAndUpdate(id, { $set: clean(input) }, { new: true, runValidators: true }).lean(), "Course"),
     remove: async (id: string) => {
       found(await model.findByIdAndDelete(id), "Course");
-      await Promise.all([modules.deleteMany({ course: id }), assignments.deleteMany({ course: id }), enrollments.deleteMany({ course: id })]);
+      await Promise.all([modules.deleteMany({ course: id }), assignments.deleteMany({ course: id }), enrollments.deleteMany({ course: id }),
+        quizzes.deleteMany({ course: id }), attempts.deleteMany({ course: id })]);
     },
   };
 }

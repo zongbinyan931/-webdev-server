@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PublicUser, User } from "../Database/types";
 import model from "./model";
 import enrollments from "../Enrollments/model";
+import attempts from "../Attempts/model";
 import { hashPassword, matchesPassword } from "./passwords";
 import { found, HttpError, requireText } from "../../http";
 
@@ -62,7 +63,7 @@ export default function UsersDao() {
     },
     remove: async (id: string) => {
       found(await model.findByIdAndDelete(id), "User");
-      await enrollments.deleteMany({ user: id });
+      await Promise.all([enrollments.deleteMany({ user: id }), attempts.deleteMany({ user: id })]);
     },
   };
 }
